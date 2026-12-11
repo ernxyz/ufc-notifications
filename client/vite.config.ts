@@ -9,7 +9,7 @@ export default defineConfig({
     port: 5173,
     host: true, // reachable from your phone on the same Wi-Fi
     proxy: {
-      '/api': { target: process.env.API_URL ?? 'http://localhost:3000', changeOrigin: true },
+      '/api': { target: process.env.VITE_API_URL ?? 'http://localhost:3000', changeOrigin: true },
     },
   },
 })
