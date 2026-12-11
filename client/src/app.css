@@ -1,0 +1,103 @@
+@import 'tailwindcss';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700.css';
+@import '@fontsource/barlow-condensed/800.css';
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Barlow Condensed', ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink-950: #0a0a0b;
+  --color-ink-900: #111113;
+  --color-ink-850: #16161a;
+  --color-ink-800: #1d1d22;
+  --color-ink-700: #2a2a31;
+  --color-ink-600: #3a3a43;
+  --color-ink-400: #8b8b96;
+  --color-ink-300: #b3b3bc;
+
+  --color-blood-400: #ff4d5a;
+  --color-blood-500: #e11d2e;
+  --color-blood-600: #b9101f;
+  --color-gold-400: #f5c451;
+
+  --animate-live-ping: live-ping 1.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+  --animate-glow: glow 2.4s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+
+  @keyframes live-ping {
+    75%,
+    100% {
+      transform: scale(2.2);
+      opacity: 0;
+    }
+  }
+  @keyframes glow {
+    0%,
+    100% {
+      box-shadow:
+        0 0 0 1px rgb(225 29 46 / 0.55),
+        0 0 24px -6px rgb(225 29 46 / 0.45);
+    }
+    50% {
+      box-shadow:
+        0 0 0 1px rgb(225 29 46 / 0.9),
+        0 0 42px -4px rgb(225 29 46 / 0.65);
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: -200% 0;
+    }
+    to {
+      background-position: 200% 0;
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+    scroll-padding-top: 7rem;
+  }
+  body {
+    @apply bg-ink-950 font-sans text-white antialiased;
+    min-height: 100dvh;
+    background-image:
+      radial-gradient(60rem 30rem at 50% -10rem, rgb(225 29 46 / 0.16), transparent 70%),
+      radial-gradient(40rem 20rem at 100% 0, rgb(245 196 81 / 0.05), transparent 70%);
+    background-repeat: no-repeat;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-blood-400;
+  }
+}
+
+@utility skeleton {
+  background: linear-gradient(90deg, var(--color-ink-850) 0%, var(--color-ink-800) 50%, var(--color-ink-850) 100%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+@utility pt-safe {
+  padding-top: max(env(safe-area-inset-top), 0px);
+}
+@utility pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 1rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
