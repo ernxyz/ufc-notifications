@@ -173,3 +173,46 @@ describe("device api", () => {
     expect((await call("GET", "/me", "not-a-uuid.nope")).status).toBe(401);
   });
 });
+
+describe("push failures are reported, not hidden", () => {
+  test.skipIf(!tls)("403 is reported and kept, 410 is reported and the subscription removed", async () => {
+    const { sendPush } = await import("../src/push");
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+    const fake = Bun.serve({
+      port: 0,
+      tls: tls!,
+      fetch(req) {
+        const code = Number(new URL(req.url).pathname.split("/").pop());
+        return new Response(code === 403 ? "the VAPID credentials don't match" : "gone", { status: code });
+      },
+    });
+
+    const ecdh = createECDH("prime256v1");
+    ecdh.generateKeys();
+    const mk = async (code: number) => {
+      const id = crypto.randomUUID();
+      const endpoint = `https://localhost:${fake.port}/push/${code}`;
+      const p256dh = ecdh.getPublicKey().toString("base64url");
+      const auth = randomBytes(16).toString("base64url");
+      await db.query(
+        "INSERT INTO fight_alerts.devices (id, token_hash, endpoint, p256dh, auth) VALUES ($1, 'x', $2, $3, $4)",
+        [id, endpoint, p256dh, auth],
+      );
+      return { id, endpoint, p256dh, auth };
+    };
+    const rejected = await mk(403);
+    const gone = await mk(410);
+
+    const res = await sendPush([rejected, gone], { kind: "test", title: "t", body: "b", tag: "test", url: "/" });
+    fake.stop(true);
+
+    expect(res.sent).toBe(0);
+    expect(res.failures.map((f) => f.status).sort()).toEqual([403, 410]);
+    expect(res.failures.find((f) => f.status === 403)!.reason).toContain("VAPID");
+
+    const endpointOf = async (id: string) =>
+      (await db.query<{ endpoint: string | null }>("SELECT endpoint FROM fight_alerts.devices WHERE id = $1", [id]))[0]!.endpoint;
+    expect(await endpointOf(rejected.id)).not.toBeNull(); // a 403 may be our config: never wipe on it
+    expect(await endpointOf(gone.id)).toBeNull(); // expired for good
+  });
+});

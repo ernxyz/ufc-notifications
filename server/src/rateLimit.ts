@@ -85,5 +85,5 @@ export const RULES = {
   /** registering push subscriptions */
   push: { name: "push", max: 20, windowMs: 60 * 60_000 },
   /** test notifications */
-  testPush: { name: "test-push", max: 3, windowMs: 10 * 60_000 },
+  testPush: { name: "test-push", max: 6, windowMs: 10 * 60_000 },
 } satisfies Record<string, Rule>;

@@ -40,9 +40,18 @@ interface Target {
 const dropSubscription = (id: string) =>
   db.query("UPDATE fight_alerts.devices SET endpoint = NULL, p256dh = NULL, auth = NULL WHERE id = $1", [id]);
 
+export interface PushFailure {
+  deviceId: string;
+  /** HTTP status from the push service (Google / Apple / Mozilla / Microsoft), if it answered */
+  status: number | null;
+  /** what the push service said, trimmed */
+  reason: string;
+}
+
 export async function sendPush(targets: Target[], payload: PushPayload, ttlSeconds = 15 * 60) {
   const body = JSON.stringify(payload);
   const dropped: string[] = [];
+  const failures: PushFailure[] = [];
   let sent = 0;
   // small batches so a big fight night doesn't open thousands of sockets at once
   for (let i = 0; i < targets.length; i += 50) {
@@ -58,14 +67,20 @@ export async function sendPush(targets: Target[], payload: PushPayload, ttlSecon
     );
     results.forEach((r, j) => {
       if (r.status === "fulfilled") return void sent++;
-      const status = (r.reason as { statusCode?: number })?.statusCode;
-      // 404/410: the browser unsubscribed or the subscription expired
-      if (status === 404 || status === 410) dropped.push(batch[j]!.id);
-      else console.warn("push failed", status ?? r.reason);
+      const e = r.reason as { statusCode?: number; body?: string; message?: string };
+      const status = e?.statusCode ?? null;
+      const reason = String(e?.body || e?.message || e).trim().slice(0, 300);
+      const target = batch[j]!;
+      failures.push({ deviceId: target.id, status, reason });
+      // 404/410: the browser unsubscribed or the subscription expired, so it can never work again.
+      // Anything else (e.g. 403) is logged, not deleted: a config problem on our side would
+      // otherwise wipe every subscriber at once.
+      if (status === 404 || status === 410) dropped.push(target.id);
+      else console.warn(`push failed (${status ?? "no response"}) to ${new URL(target.endpoint).host}: ${reason}`);
     });
   }
   for (const id of dropped) await dropSubscription(id);
-  return sent;
+  return { sent, failures };
 }
 
 const CLAIM = {
@@ -90,5 +105,5 @@ export async function notifyFollowers(fightId: string, kind: "live" | "next", pa
     [JSON.stringify(claimed)],
   );
   if (!targets.length) return 0;
-  return sendPush(targets, { ...payload, kind, fightId });
+  return (await sendPush(targets, { ...payload, kind, fightId })).sent;
 }

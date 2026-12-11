@@ -27,12 +27,27 @@
     toasts.show('Notifications turned off on this device')
   }
 
+  let testing = $state(false)
+
   async function test() {
+    testing = true
     try {
-      await api.testPush()
-      toasts.show('Test sent. It should pop up in a second.', 'success')
+      let r = await api.testPush()
+      // A stale or rejected subscription: make a fresh one and try once more.
+      if (!r.sent && (r.error === 'subscription_expired' || r.error === 'push_rejected')) {
+        await push.resubscribe()
+        r = await api.testPush()
+      }
+      if (r.sent) {
+        toasts.show('Sent! If nothing shows up, check your phone isn\'t in Do Not Disturb.', 'success', 5000)
+      } else {
+        console.warn('test push failed', r)
+        toasts.show(r.message ?? 'The push service rejected the test.', 'error', 8000)
+      }
     } catch (e) {
       toasts.show(e instanceof ApiError ? e.message : 'Could not send a test', 'error')
+    } finally {
+      testing = false
     }
   }
 
@@ -104,8 +119,9 @@
         <button
           class="flex w-full items-center justify-center gap-2 rounded-2xl bg-white/5 py-3 text-sm font-semibold ring-1 ring-white/10 transition hover:bg-white/10"
           onclick={test}
+          disabled={testing}
         >
-          <Icon name="zap" class="size-4" /> Send me a test notification
+          <Icon name="zap" class="size-4" /> {testing ? 'Sending…' : 'Send me a test notification'}
         </button>
       {:else}
         <button

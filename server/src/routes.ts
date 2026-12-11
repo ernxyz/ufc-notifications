@@ -237,14 +237,38 @@ const deviceRoutes = new Elysia()
   .post("/me/test-push", async ({ device }) => {
     const d = device!;
     if (!d.endpoint || !d.p256dh || !d.auth) return err(409, "no_push", "Notifications aren't enabled on this device.");
-    const sent = await sendPush([{ id: d.id, endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth }], {
+    const { sent, failures } = await sendPush([{ id: d.id, endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth }], {
       kind: "test",
       title: "🥊 You're all set",
       body: "This is what it looks like when one of your fights is about to start.",
       tag: "test",
       url: "/",
     });
-    return { sent: sent > 0 };
+    if (sent > 0) return { sent: true };
+
+    // Tell the app *why*, so it can repair itself or show something useful.
+    const f = failures[0];
+    const status = f?.status ?? null;
+    const code =
+      status === 404 || status === 410
+        ? "subscription_expired" // already removed on our side: the app should subscribe again
+        : status === 401 || status === 403
+          ? "push_rejected" // usually: subscription was made with different VAPID keys
+          : status === 413
+            ? "payload_too_large"
+            : status === null
+              ? "push_unreachable"
+              : "push_failed";
+    const host = new URL(d.endpoint).host;
+    const message =
+      code === "subscription_expired"
+        ? "This device's notification subscription expired. Turn notifications on again."
+        : code === "push_rejected"
+          ? `The push service (${host}) rejected the message. If notifications were enabled before the server's keys changed, turn them off and on again.`
+          : code === "push_unreachable"
+            ? `Couldn't reach the push service (${host}).`
+            : `The push service (${host}) answered ${status}.`;
+    return { sent: false, error: code, status, message, detail: f?.reason ?? null };
   });
 
 export const api = new Elysia({ prefix: "/api" })

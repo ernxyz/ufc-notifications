@@ -68,6 +68,14 @@ export const hasDevice = () => !!localStorage.getItem(TOKEN_KEY)
 
 /* ------------------------------------------------------------------- api --- */
 
+export interface TestPushResult {
+  sent: boolean
+  error?: 'subscription_expired' | 'push_rejected' | 'push_unreachable' | 'payload_too_large' | 'push_failed'
+  status?: number | null
+  message?: string
+  detail?: string | null
+}
+
 export const api = {
   currentEvent: () => request<UfcEvent>('/api/events/current'),
   event: (id: string) => request<UfcEvent>(`/api/events/${encodeURIComponent(id)}`),
@@ -79,5 +87,5 @@ export const api = {
   unfollow: (fightId: string) => authed(`/api/me/follows/${fightId}`, { method: 'DELETE' }),
   savePush: (sub: PushSubscriptionJSON) => authed('/api/me/push', { method: 'PUT', body: JSON.stringify(sub) }),
   removePush: () => authed('/api/me/push', { method: 'DELETE' }),
-  testPush: () => authed<{ sent: boolean }>('/api/me/test-push', { method: 'POST' }),
+  testPush: () => authed<TestPushResult>('/api/me/test-push', { method: 'POST' }),
 }
